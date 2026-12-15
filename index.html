@@ -1,0 +1,50 @@
+<!doctype html><html lang="sw"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nyumba Mkononi - Admin</title><script src="config.js"></script>
+<style>:root{--bg:#f4f6f8;--c:#fff;--t:#1b2430;--p:#0f766e;--b:#dde3ea}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1720;--c:#1a2430;--t:#e7edf3;--b:#2c3a49}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--p);color:#fff;padding:12px 16px;display:flex;justify-content:space-between}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px}nav button{background:var(--c);color:var(--t);border:1px solid var(--b);padding:8px 12px;border-radius:8px;cursor:pointer}
+nav .on{background:var(--p);color:#fff}main{padding:0 16px 24px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:10px;padding:14px;margin-bottom:10px}.card b{font-size:1.5em;display:block}
+table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid var(--b);text-align:left;font-size:.88em}.t{overflow-x:auto}
+.a{background:var(--p);color:#fff;border:0;padding:5px 9px;border-radius:6px;cursor:pointer;margin:1px}.d{background:#b91c1c}
+input,select,textarea{width:100%;padding:8px;margin:4px 0 8px;background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:6px}
+#login{max-width:340px;margin:12vh auto}img.th{height:44px;border-radius:4px;margin:1px}label.k{display:inline-block;margin-right:10px;font-size:.9em}label.k input{width:auto}</style></head><body>
+<div id="login" class="card"><h2>Nyumba Mkononi - Admin</h2><input id="u" placeholder="Username"><input id="p" type="password" placeholder="Nenosiri"><button class="a" onclick="login()">Ingia</button><p id="err" style="color:#b91c1c"></p></div>
+<div id="app" hidden><header><b>Nyumba Mkononi - Admin</b><button class="a" onclick="sessionStorage.clear();location.reload()">Toka</button></header><nav id="nav"></nav><main id="v"></main></div>
+<script>
+const $=s=>document.querySelector(s),TABS=['Dashboard','Nyumba','Ongeza Nyumba','Watumiaji','Maoni','Ujumbe'],fmt=d=>d?new Date(d).toLocaleString('sw-TZ'):'';
+async function call(path,method='GET',body,form){const h={Authorization:'Bearer '+sessionStorage.tk};if(body)h['Content-Type']='application/json';
+ const r=await fetch(API+path,{method,headers:h,body:form||(body?JSON.stringify(body):undefined)});
+ if(r.status==401){sessionStorage.clear();location.reload()}if(r.status==204)return{};const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof j.detail=='string'?j.detail:'Hitilafu '+r.status);return j}
+async function login(){try{const r=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#u').value,password:$('#p').value})});
+ const j=await r.json();if(!r.ok)throw new Error(j.detail);if(!j.user.is_admin)throw new Error('Akaunti hii si ya admin');sessionStorage.tk=j.access_token;start()}catch(e){$('#err').textContent=e.message}}
+function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').innerHTML=TABS.map((t,i)=>`<button onclick="show(${i})">${t}</button>`).join('');show(0)}
+const tbl=(h,r)=>`<div class="t card"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const B=(l,f,d)=>`<button class="a ${d?'d':''}" onclick="${f}">${l}</button>`;let cur=0;
+async function act(p,m,b,ask){if(ask&&!confirm(ask))return;try{await call(p,m,b)}catch(e){alert(e.message)}show(cur)}
+async function show(i){cur=i;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',i===j));const v=$('#v');v.innerHTML='Inapakia...';
+try{
+if(i==0){const s=await call('/admin/dashboard');v.innerHTML=`<h3>Dashboard</h3><div class="g">${[['Watumiaji wote',s.total_users],['Wauzaji/Wapangishaji',s.sellers],['Wanunuzi/Wapangaji',s.buyers],['Wapya leo',s.new_users.day],['Wapya wiki hii',s.new_users.week],['Wapya mwezi huu',s.new_users.month],['Wapya mwaka huu',s.new_users.year],['Balance (TZS)',s.balance.toLocaleString()],['Nyumba zinazosubiri',s.pending_properties],['Wageni bila akaunti',s.anonymous_visitors]].map(x=>`<div class="card">${x[0]}<b>${x[1]}</b></div>`).join('')}</div>
+<h3>Kurasa: walioingia na walioondoka</h3>${tbl(['Ukurasa','Waliotembelea','Walioondoka hapa','Exit %'],s.pages.map(p=>[p.page,p.views,p.exits,p.views?Math.round(p.exits/p.views*100)+'%':'-']))}`}
+if(i==1){const l=await call('/admin/properties');v.innerHTML='<h3>Nyumba zote</h3>'+tbl(['#','Jina','Bei','Hali','Picha','Hati','Vitendo'],l.map(x=>[x.id,x.jina,x.price,x.status,(x.photo_urls||[]).map(u=>`<a href="${u}" target=_blank><img class=th src="${u}"></a>`).join(''),x.verification_doc_url?`<a href="${x.verification_doc_url}" target=_blank>Fungua</a>`:'-',
+ (x.status!='approved'?B('Pitisha',`act('/admin/properties/${x.id}/approve','POST')`):'')+(x.status=='pending'?B('Kataa',`act('/admin/properties/${x.id}/reject','POST',0,'Kataa tangazo hili?')`,1):'')+B('Futa',`act('/admin/properties/${x.id}','DELETE',0,'Futa tangazo kabisa?')`,1)]))}
+if(i==2)v.innerHTML=`<h3>Ongeza Nyumba (inachapishwa moja kwa moja)</h3><form class="card" onsubmit="addP(event)"><input name=jina placeholder="Jina la tangazo" required>
+<select name=aina><option>nyumba<option>chumba<option>kiwanja</select><select name=mode><option value=rent>Kupangisha<option value=sale>Kuuza</select><input name=price type=number placeholder="Bei (TZS)" required><input name=location_label placeholder="Mahali" required>
+<input name=latitude type=number step=any placeholder="Latitude" required><input name=longitude type=number step=any placeholder="Longitude" required><textarea name=description placeholder="Maelezo" required></textarea>
+<div>${['has_wifi','car_parking','indoor_toilet','has_electricity','water_inside','water_nearby','furnished','swimming_pool'].map(k=>`<label class=k><input type=checkbox name=${k} value=true>${k.replace('_',' ')}</label>`).join('')}</div>
+<p>Mmiliki: ID ya akaunti iliyopo AU jaza taarifa za akaunti mpya</p><input name=owner_id type=number placeholder="ID ya mmiliki (hiari)"><input name=owner_jina placeholder="Jina la mmiliki"><input name=owner_simu placeholder="Simu"><input name=owner_username placeholder="Username"><input name=owner_password type=password placeholder="Nenosiri">
+<p>Picha 3 za nyumba</p><input type=file name=photos accept="image/*" multiple required><p>Hati ya uthibitisho (hiari)</p><input type=file name=verification_doc><button class=a>Hifadhi na Chapisha</button></form>`;
+if(i==3){const u=await call('/admin/all-users');v.innerHTML='<h3>Watumiaji</h3>'+tbl(['#','Jina','Username','Simu','Aina','Amejisajili','Hali','Vitendo'],u.map(x=>[x.id,x.jina,x.username,x.simu,x.role,fmt(x.created_at),x.banned_until&&new Date(x.banned_until)>new Date()?'Banned hadi '+fmt(x.banned_until):'Active',
+ (x.banned_until&&new Date(x.banned_until)>new Date()?B('Fungulia',`act('/admin/users/${x.id}/unban','POST')`):B('Ban',`ban(${x.id})`,1))+B('Futa',`act('/admin/users/${x.id}','DELETE',0,'Futa akaunti na matangazo yake yote?')`,1)]))}
+if(i==4){const f=await call('/admin/feedback');v.innerHTML='<h3>Maoni ya watumiaji</h3>'+tbl(['Tarehe','Mtumiaji','Aina','Maoni'],f.map(x=>[fmt(x.created_at),x.jina,x.role,x.message]))}
+if(i==5){const m=await call('/admin/messages');v.innerHTML=`<h3>Tuma Ujumbe (kutoka: Nyumba Mkononi)</h3><div class="card"><select id=tg onchange="$('#uid').hidden=this.value!='user'"><option value=all>Watumiaji wote<option value=seller>Wauzaji/Wapangishaji<option value=buyer>Wanunuzi/Wapangaji<option value=user>Mtumiaji mmoja (ID)</select><input id=uid type=number placeholder="ID ya mtumiaji" hidden><input id=mt placeholder="Kichwa"><textarea id=mb placeholder="Ujumbe"></textarea><button class=a onclick=send()>Tuma</button></div>
+<h3>Iliyotumwa</h3>${tbl(['Tarehe','Kwa','Kichwa'],m.map(x=>[fmt(x.created_at),x.target,x.title]))}`}
+}catch(e){v.innerHTML='<p style="color:#b91c1c">'+e.message+'</p>'}}
+async function addP(e){e.preventDefault();const fd=new FormData(e.target);for(const[k,v]of[...fd])if(v===''||(v instanceof File&&!v.name&&!v.size))fd.delete(k);
+ try{await call('/admin/properties','POST',0,fd);alert('Imechapishwa');show(1)}catch(x){alert(x.message)}}
+async function ban(id){const d=prompt('Siku ngapi?','7');if(d)act(`/admin/users/${id}/ban`,'POST',{days:+d})}
+async function send(){let t=$('#tg').value;if(t=='user')t='user:'+$('#uid').value;try{const r=await call('/admin/messages','POST',{title:$('#mt').value,body:$('#mb').value,target:t});alert('Imetumwa kwa watu '+r.sent_to);show(5)}catch(e){alert(e.message)}}
+if(sessionStorage.tk)start();
+</script></body></html>

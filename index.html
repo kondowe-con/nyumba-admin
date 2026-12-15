@@ -10,20 +10,30 @@ nav .on{background:var(--p);color:#fff}main{padding:0 16px 24px}.g{display:grid;
 table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid var(--b);text-align:left;font-size:.88em}.t{overflow-x:auto}
 .a{background:var(--p);color:#fff;border:0;padding:5px 9px;border-radius:6px;cursor:pointer;margin:1px}.d{background:#b91c1c}
 input,select,textarea{width:100%;padding:8px;margin:4px 0 8px;background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:6px}
-#login{max-width:340px;margin:12vh auto}img.th{height:44px;border-radius:4px;margin:1px}label.k{display:inline-block;margin-right:10px;font-size:.9em}label.k input{width:auto}</style></head><body>
-<div id="login" class="card"><h2>Nyumba Mkononi - Admin</h2><input id="u" placeholder="Username"><input id="p" type="password" placeholder="Nenosiri"><button class="a" onclick="login()">Ingia</button><p id="err" style="color:#b91c1c"></p></div>
+#login{max-width:340px;margin:12vh auto}.a:disabled{opacity:.6;cursor:wait}#bar{position:fixed;top:0;left:0;height:3px;width:0;background:#f59e0b;transition:width .4s;z-index:9}#bar.on{width:85%;transition:width 25s}#msg{font-size:.9em;margin:8px 0 0}img.th{height:44px;border-radius:4px;margin:1px}label.k{display:inline-block;margin-right:10px;font-size:.9em}label.k input{width:auto}</style></head><body><div id="bar"></div>
+<div id="login" class="card"><h2>Nyumba Mkononi - Admin</h2><input id="u" placeholder="Username"><input id="p" type="password" placeholder="Nenosiri"><button id="lb" class="a" onclick="login()">Ingia</button><p id="msg"></p><p id="err" style="color:#b91c1c"></p></div>
 <div id="app" hidden><header><b>Nyumba Mkononi - Admin</b><button class="a" onclick="sessionStorage.clear();location.reload()">Toka</button></header><nav id="nav"></nav><main id="v"></main></div>
 <script>
 const $=s=>document.querySelector(s),TABS=['Dashboard','Nyumba','Ongeza Nyumba','Watumiaji','Maoni','Ujumbe'],fmt=d=>d?new Date(d).toLocaleString('sw-TZ'):'';
-async function call(path,method='GET',body,form){const h={Authorization:'Bearer '+sessionStorage.tk};if(body)h['Content-Type']='application/json';
+let busy=0;const bar=$('#bar');function setBusy(d){busy+=d;bar.className=busy>0?'on':'';if(busy<=0){bar.style.width='100%';setTimeout(()=>{if(!busy)bar.style.width='0'},300)}}
+async function call(path,method='GET',body,form){setBusy(1);try{return await call0(path,method,body,form)}finally{setBusy(-1)}}
+async function call0(path,method='GET',body,form){const h={Authorization:'Bearer '+sessionStorage.tk};if(body)h['Content-Type']='application/json';
  const r=await fetch(API+path,{method,headers:h,body:form||(body?JSON.stringify(body):undefined)});
  if(r.status==401){sessionStorage.clear();location.reload()}if(r.status==204)return{};const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof j.detail=='string'?j.detail:'Hitilafu '+r.status);return j}
-async function login(){try{const r=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#u').value,password:$('#p').value})});
- const j=await r.json();if(!r.ok)throw new Error(j.detail);if(!j.user.is_admin)throw new Error('Akaunti hii si ya admin');sessionStorage.tk=j.access_token;start()}catch(e){$('#err').textContent=e.message}}
+async function login(){const b=$('#lb'),m=$('#msg');$('#err').textContent='';
+ if(!$('#u').value||!$('#p').value){$('#err').textContent='Jaza username na nenosiri';return}
+ b.disabled=true;b.textContent='Inaingia...';m.textContent='Tafadhali subiri... server ikiwa imelala inaweza kuchukua hadi dakika 1.';setBusy(1);
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
+ try{const r=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({username:$('#u').value.trim(),password:$('#p').value})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof j.detail=='string'?j.detail:'Hitilafu '+r.status);
+  if(!j.user.is_admin)throw new Error('Akaunti hii si ya admin');sessionStorage.tk=j.access_token;m.textContent='';start()}
+ catch(e){m.textContent='';$('#err').textContent=e.name=='AbortError'?'Server haijajibu kwa dakika 1.5. Jaribu tena.':(e.message=='Failed to fetch'?'Imeshindikana kuunganisha na server. Angalia URL kwenye config.js na CORS_ORIGINS kwenye Render.':e.message)}
+ finally{clearTimeout(to);setBusy(-1);b.disabled=false;b.textContent='Ingia'}}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#login').hidden)login()});
 function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').innerHTML=TABS.map((t,i)=>`<button onclick="show(${i})">${t}</button>`).join('');show(0)}
 const tbl=(h,r)=>`<div class="t card"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const B=(l,f,d)=>`<button class="a ${d?'d':''}" onclick="${f}">${l}</button>`;let cur=0;
-async function act(p,m,b,ask){if(ask&&!confirm(ask))return;try{await call(p,m,b)}catch(e){alert(e.message)}show(cur)}
+async function act(p,m,b,ask){if(ask&&!confirm(ask))return;document.querySelectorAll('.a').forEach(x=>x.disabled=true);try{await call(p,m,b)}catch(e){alert(e.message)}show(cur)}
 async function show(i){cur=i;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',i===j));const v=$('#v');v.innerHTML='Inapakia...';
 try{
 if(i==0){const s=await call('/admin/dashboard');v.innerHTML=`<h3>Dashboard</h3><div class="g">${[['Watumiaji wote',s.total_users],['Wauzaji/Wapangishaji',s.sellers],['Wanunuzi/Wapangaji',s.buyers],['Wapya leo',s.new_users.day],['Wapya wiki hii',s.new_users.week],['Wapya mwezi huu',s.new_users.month],['Wapya mwaka huu',s.new_users.year],['Balance (TZS)',s.balance.toLocaleString()],['Nyumba zinazosubiri',s.pending_properties],['Wageni bila akaunti',s.anonymous_visitors]].map(x=>`<div class="card">${x[0]}<b>${x[1]}</b></div>`).join('')}</div>

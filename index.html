@@ -10,18 +10,24 @@ nav .on{background:var(--p);color:#fff}main{padding:0 16px 24px}.g{display:grid;
 table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid var(--b);text-align:left;font-size:.88em}.t{overflow-x:auto}
 .a{background:var(--p);color:#fff;border:0;padding:5px 9px;border-radius:6px;cursor:pointer;margin:1px}.d{background:#b91c1c}
 input,select,textarea{width:100%;padding:8px;margin:4px 0 8px;background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:6px}
-#login{max-width:340px;margin:12vh auto}.a:disabled{opacity:.6;cursor:wait}#bar{position:fixed;top:0;left:0;height:3px;width:0;background:#f59e0b;transition:width .4s;z-index:9}#bar.on{width:85%;transition:width 25s}#msg{font-size:.9em;margin:8px 0 0}img.th{height:44px;border-radius:4px;margin:1px}label.k{display:inline-block;margin-right:10px;font-size:.9em}label.k input{width:auto}</style></head><body><div id="bar"></div>
+#login{max-width:340px;margin:12vh auto}.a:disabled{opacity:.6;cursor:wait}#bar{position:fixed;top:0;left:0;height:3px;width:0;background:#f59e0b;transition:width .4s;z-index:9}#bar.on{width:85%;transition:width 25s}#msg{font-size:.9em;margin:8px 0 0}img.th{height:44px;border-radius:4px;margin:1px}label.k{display:inline-block;margin-right:10px;font-size:.9em}label.k input{width:auto}
+#ld{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.55);color:#fff;visibility:hidden}
+#ld.on{visibility:visible;transition:visibility 0s .2s}
+#ld i{width:46px;height:46px;border-radius:50%;border:5px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><div id="bar"></div>
+<div id="ld" role="status"><i></i><span>Inapakia, tafadhali subiri...</span></div>
 <div id="login" class="card"><h2>Nyumba Mkononi - Admin</h2><input id="u" placeholder="Username"><input id="p" type="password" placeholder="Nenosiri"><button id="lb" class="a" onclick="login()">Ingia</button><p id="msg"></p><p id="err" style="color:#b91c1c"></p></div>
 <div id="app" hidden><header><b>Nyumba Mkononi - Admin</b><button class="a" onclick="sessionStorage.clear();location.reload()">Toka</button></header><nav id="nav"></nav><main id="v"></main></div>
 <script>
 const $=s=>document.querySelector(s),TABS=['Dashboard','Nyumba','Ongeza Nyumba','Watumiaji','Maoni','Ujumbe'],fmt=d=>d?new Date(d).toLocaleString('sw-TZ'):'';
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let busy=0;const bar=$('#bar');function setBusy(d){busy+=d;bar.className=busy>0?'on':'';if(busy<=0){bar.style.width='100%';setTimeout(()=>{if(!busy)bar.style.width='0'},300)}}
+let busy=0;const bar=$('#bar');function setBusy(d){busy+=d;bar.className=busy>0?'on':'';$('#ld').classList.toggle('on',busy>0);
+ if(busy<=0){bar.style.width='100%';setTimeout(()=>{if(!busy)bar.style.width='0'},300)}}
 async function call(path,method='GET',body,form){setBusy(1);try{return await call0(path,method,body,form)}finally{setBusy(-1)}}
 async function call0(path,method='GET',body,form){const h={Authorization:'Bearer '+sessionStorage.tk};if(body)h['Content-Type']='application/json';
  const r=await fetch(API+path,{method,headers:h,body:form||(body?JSON.stringify(body):undefined)});
  if(r.status==401){sessionStorage.clear();location.reload()}if(r.status==204)return{};const t=await r.text();let j={};try{j=JSON.parse(t,r.ok?(k,v)=>typeof v=='string'?esc(v):v:undefined)}catch(e){}if(!r.ok)throw new Error(typeof j.detail=='string'?j.detail:'Hitilafu '+r.status);return j}
-async function login(){const b=$('#lb'),m=$('#msg');$('#err').textContent='';
+async function login(){const b=$('#lb'),m=$('#msg');if(b.disabled)return;$('#err').textContent='';
  if(!$('#u').value||!$('#p').value){$('#err').textContent='Jaza username na nenosiri';return}
  b.disabled=true;b.textContent='Inaingia...';m.textContent='Tafadhali subiri... server ikiwa imelala inaweza kuchukua hadi dakika 1.';setBusy(1);
  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
@@ -73,7 +79,7 @@ function gps(btn){const f=btn.form,m=$('#gs');if(!navigator.geolocation){m.textC
   e=>{btn.disabled=false;m.textContent=e.code==1?'Ruhusu "Location" kwenye browser kisha jaribu tena':'Imeshindikana kupata eneo, jaribu tena'},{enableHighAccuracy:true,timeout:20000})}
 let st,seq=0;
 function searchOwners(q){clearTimeout(st);st=setTimeout(()=>findOwners(q),400)}
-async function findOwners(q){const n=++seq;try{const u=await call('/admin/users?q='+encodeURIComponent(q)),s=$('#own');if(!s||n!=seq)return;
+async function findOwners(q){const n=++seq;try{const u=await call0('/admin/users?q='+encodeURIComponent(q)),s=$('#own');if(!s||n!=seq)return;
  const old=s.value,keep=old?s.selectedOptions[0].outerHTML:'';
  s.innerHTML='<option value="">+ Fungua akaunti mpya</option>'+(u.some(x=>x.id==old)?'':keep)+u.map(x=>`<option value=${x.id}>${x.jina_kamili} (${x.username}, ${x.namba_ya_simu})</option>`).join('');s.value=old}catch(e){}}
 function ownerMode(){const old=!!$('#own').value,d=$('#newo');d.hidden=old;d.querySelectorAll('input').forEach(x=>x.disabled=old)}

@@ -15,11 +15,12 @@ input,select,textarea{width:100%;padding:8px;margin:4px 0 8px;background:var(--c
 <div id="app" hidden><header><b>Nyumba Mkononi - Admin</b><button class="a" onclick="sessionStorage.clear();location.reload()">Toka</button></header><nav id="nav"></nav><main id="v"></main></div>
 <script>
 const $=s=>document.querySelector(s),TABS=['Dashboard','Nyumba','Ongeza Nyumba','Watumiaji','Maoni','Ujumbe'],fmt=d=>d?new Date(d).toLocaleString('sw-TZ'):'';
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let busy=0;const bar=$('#bar');function setBusy(d){busy+=d;bar.className=busy>0?'on':'';if(busy<=0){bar.style.width='100%';setTimeout(()=>{if(!busy)bar.style.width='0'},300)}}
 async function call(path,method='GET',body,form){setBusy(1);try{return await call0(path,method,body,form)}finally{setBusy(-1)}}
 async function call0(path,method='GET',body,form){const h={Authorization:'Bearer '+sessionStorage.tk};if(body)h['Content-Type']='application/json';
  const r=await fetch(API+path,{method,headers:h,body:form||(body?JSON.stringify(body):undefined)});
- if(r.status==401){sessionStorage.clear();location.reload()}if(r.status==204)return{};const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof j.detail=='string'?j.detail:'Hitilafu '+r.status);return j}
+ if(r.status==401){sessionStorage.clear();location.reload()}if(r.status==204)return{};const t=await r.text();let j={};try{j=JSON.parse(t,r.ok?(k,v)=>typeof v=='string'?esc(v):v:undefined)}catch(e){}if(!r.ok)throw new Error(typeof j.detail=='string'?j.detail:'Hitilafu '+r.status);return j}
 async function login(){const b=$('#lb'),m=$('#msg');$('#err').textContent='';
  if(!$('#u').value||!$('#p').value){$('#err').textContent='Jaza username na nenosiri';return}
  b.disabled=true;b.textContent='Inaingia...';m.textContent='Tafadhali subiri... server ikiwa imelala inaweza kuchukua hadi dakika 1.';setBusy(1);
@@ -40,20 +41,50 @@ if(i==0){const s=await call('/admin/dashboard');v.innerHTML=`<h3>Dashboard</h3><
 <h3>Kurasa: walioingia na walioondoka</h3>${tbl(['Ukurasa','Waliotembelea','Walioondoka hapa','Exit %'],s.pages.map(p=>[p.page,p.views,p.exits,p.views?Math.round(p.exits/p.views*100)+'%':'-']))}`}
 if(i==1){const l=await call('/admin/properties');v.innerHTML='<h3>Nyumba zote</h3>'+tbl(['#','Jina','Bei','Hali','Picha','Hati','Vitendo'],l.map(x=>[x.id,x.jina,x.price,x.status,(x.photo_urls||[]).map(u=>`<a href="${u}" target=_blank><img class=th src="${u}"></a>`).join(''),x.verification_doc_url?`<a href="${x.verification_doc_url}" target=_blank>Fungua</a>`:'-',
  (x.status!='approved'?B('Pitisha',`act('/admin/properties/${x.id}/approve','POST')`):'')+(x.status=='pending'?B('Kataa',`act('/admin/properties/${x.id}/reject','POST',0,'Kataa tangazo hili?')`,1):'')+B('Futa',`act('/admin/properties/${x.id}','DELETE',0,'Futa tangazo kabisa?')`,1)]))}
-if(i==2)v.innerHTML=`<h3>Ongeza Nyumba (inachapishwa moja kwa moja)</h3><form class="card" onsubmit="addP(event)"><input name=jina placeholder="Jina la tangazo" required>
-<select name=aina><option>nyumba<option>chumba<option>kiwanja</select><select name=mode><option value=rent>Kupangisha<option value=sale>Kuuza</select><input name=price type=number placeholder="Bei (TZS)" required><input name=location_label placeholder="Mahali" required>
-<input name=latitude type=number step=any placeholder="Latitude" required><input name=longitude type=number step=any placeholder="Longitude" required><textarea name=description placeholder="Maelezo" required></textarea>
-<div>${['has_wifi','car_parking','indoor_toilet','has_electricity','water_inside','water_nearby','furnished','swimming_pool'].map(k=>`<label class=k><input type=checkbox name=${k} value=true>${k.replace('_',' ')}</label>`).join('')}</div>
-<p>Mmiliki: ID ya akaunti iliyopo AU jaza taarifa za akaunti mpya</p><input name=owner_id type=number placeholder="ID ya mmiliki (hiari)"><input name=owner_jina placeholder="Jina la mmiliki"><input name=owner_simu placeholder="Simu"><input name=owner_username placeholder="Username"><input name=owner_password type=password placeholder="Nenosiri">
-<p>Picha 3 za nyumba</p><input type=file name=photos accept="image/*" multiple required><p>Hati ya uthibitisho (hiari)</p><input type=file name=verification_doc><button class=a>Hifadhi na Chapisha</button></form>`;
+if(i==2){v.innerHTML=addForm();findOwners('')}
 if(i==3){const u=await call('/admin/all-users');v.innerHTML='<h3>Watumiaji</h3>'+tbl(['#','Jina','Username','Simu','Aina','Amejisajili','Hali','Vitendo'],u.map(x=>[x.id,x.jina,x.username,x.simu,x.role,fmt(x.created_at),x.banned_until&&new Date(x.banned_until)>new Date()?'Banned hadi '+fmt(x.banned_until):'Active',
  (x.banned_until&&new Date(x.banned_until)>new Date()?B('Fungulia',`act('/admin/users/${x.id}/unban','POST')`):B('Ban',`ban(${x.id})`,1))+B('Futa',`act('/admin/users/${x.id}','DELETE',0,'Futa akaunti na matangazo yake yote?')`,1)]))}
 if(i==4){const f=await call('/admin/feedback');v.innerHTML='<h3>Maoni ya watumiaji</h3>'+tbl(['Tarehe','Mtumiaji','Aina','Maoni'],f.map(x=>[fmt(x.created_at),x.jina,x.role,x.message]))}
 if(i==5){const m=await call('/admin/messages');v.innerHTML=`<h3>Tuma Ujumbe (kutoka: Nyumba Mkononi)</h3><div class="card"><select id=tg onchange="$('#uid').hidden=this.value!='user'"><option value=all>Watumiaji wote<option value=seller>Wauzaji/Wapangishaji<option value=buyer>Wanunuzi/Wapangaji<option value=user>Mtumiaji mmoja (ID)</select><input id=uid type=number placeholder="ID ya mtumiaji" hidden><input id=mt placeholder="Kichwa"><textarea id=mb placeholder="Ujumbe"></textarea><button class=a onclick=send()>Tuma</button></div>
 <h3>Iliyotumwa</h3>${tbl(['Tarehe','Kwa','Kichwa'],m.map(x=>[fmt(x.created_at),x.target,x.title]))}`}
 }catch(e){v.innerHTML='<p style="color:#b91c1c">'+e.message+'</p>'}}
-async function addP(e){e.preventDefault();const fd=new FormData(e.target);for(const[k,v]of[...fd])if(v===''||(v instanceof File&&!v.name&&!v.size))fd.delete(k);
- try{await call('/admin/properties','POST',0,fd);alert('Imechapishwa');show(1)}catch(x){alert(x.message)}}
+const SIFA={has_wifi:'WiFi',car_parking:'Maegesho ya gari',indoor_toilet:'Choo cha ndani',has_electricity:'Umeme',water_inside:'Maji ndani',water_nearby:'Maji karibu',furnished:'Ina samani',swimming_pool:'Bwawa la kuogelea'};
+function addForm(){return `<h3>Ongeza Nyumba (bure, inachapishwa moja kwa moja)</h3><form class="card" onsubmit="addP(event)">
+<input name=jina placeholder="Jina la tangazo" minlength=2 maxlength=180 required>
+<select name=aina><option value=nyumba>Nyumba<option value=chumba>Chumba<option value=kiwanja>Kiwanja</select>
+<select name=mode><option value=rent>Kupangisha<option value=sale>Kuuza</select>
+<input name=price type=number min=0 step=1 placeholder="Bei (TZS)" required>
+<input name=location_label maxlength=180 placeholder="Mahali (mfano: Sinza, Dar es Salaam)" required>
+<p><button type=button class=a onclick="gps(this)">Chukua eneo la GPS</button> <span id=gs>Eneo halijachukuliwa (simama kwenye nyumba husika)</span></p>
+<input type=hidden name=latitude><input type=hidden name=longitude>
+<textarea name=description placeholder="Maelezo" required></textarea>
+<div>${Object.entries(SIFA).map(([k,l])=>`<label class=k><input type=checkbox name=${k} value=true> ${l}</label>`).join('')}</div>
+<p><b>Mmiliki</b></p>
+<input placeholder="Tafuta akaunti iliyopo (jina, username au simu)" oninput="searchOwners(this.value)">
+<select name=owner_id id=own onchange="ownerMode()"><option value="">+ Fungua akaunti mpya</select>
+<div id=newo><input name=owner_jina placeholder="Jina kamili la mmiliki" required><input name=owner_simu placeholder="Namba ya simu" required><input name=owner_username placeholder="Username (bila nafasi)" minlength=3 maxlength=50 pattern="\\S+" required autocomplete=off><input name=owner_password type=password placeholder="Nenosiri (herufi 8+)" minlength=8 required autocomplete=new-password></div>
+<p>Picha 3 za nyumba (JPG, PNG au WEBP; chagua zote tatu kwa pamoja)</p><input type=file name=photos accept=".jpg,.jpeg,.png,.webp" multiple required onchange="preview(this)"><div id=pv></div>
+<p>Hati ya uthibitisho (hiari)</p><input type=file name=verification_doc accept=".jpg,.jpeg,.png,.webp,.pdf">
+<button class=a id=save>Hifadhi na Chapisha</button></form>`}
+function gps(btn){const f=btn.form,m=$('#gs');if(!navigator.geolocation){m.textContent='Kifaa hiki hakina GPS';return}
+ btn.disabled=true;m.textContent='Inatafuta eneo...';
+ navigator.geolocation.getCurrentPosition(p=>{f.latitude.value=p.coords.latitude;f.longitude.value=p.coords.longitude;btn.disabled=false;
+  m.textContent=`Limepatikana: ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)} (usahihi ±${Math.round(p.coords.accuracy)} m)`},
+  e=>{btn.disabled=false;m.textContent=e.code==1?'Ruhusu "Location" kwenye browser kisha jaribu tena':'Imeshindikana kupata eneo, jaribu tena'},{enableHighAccuracy:true,timeout:20000})}
+let st,seq=0;
+function searchOwners(q){clearTimeout(st);st=setTimeout(()=>findOwners(q),400)}
+async function findOwners(q){const n=++seq;try{const u=await call('/admin/users?q='+encodeURIComponent(q)),s=$('#own');if(!s||n!=seq)return;
+ const old=s.value,keep=old?s.selectedOptions[0].outerHTML:'';
+ s.innerHTML='<option value="">+ Fungua akaunti mpya</option>'+(u.some(x=>x.id==old)?'':keep)+u.map(x=>`<option value=${x.id}>${x.jina_kamili} (${x.username}, ${x.namba_ya_simu})</option>`).join('');s.value=old}catch(e){}}
+function ownerMode(){const old=!!$('#own').value,d=$('#newo');d.hidden=old;d.querySelectorAll('input').forEach(x=>x.disabled=old)}
+function preview(inp){const d=$('#pv');d.innerHTML='';if(inp.files.length!=3){alert('Chagua picha 3 hasa');inp.value='';return}
+ for(const f of inp.files){const i=new Image();i.className='th';i.src=URL.createObjectURL(f);d.appendChild(i)}}
+async function addP(e){e.preventDefault();const form=e.target,btn=$('#save');
+ if(!form.latitude.value){alert('Bonyeza "Chukua eneo la GPS" kwanza');return}
+ const fd=new FormData(form);for(const[k,v]of[...fd])if(v===''||(v instanceof File&&!v.name&&!v.size))fd.delete(k);
+ btn.disabled=true;btn.textContent='Inapakia...';
+ try{await call('/admin/properties','POST',0,fd);alert('Imechapishwa. Inaonekana kwa watumiaji sasa.');show(1)}
+ catch(x){alert(x.message);btn.disabled=false;btn.textContent='Hifadhi na Chapisha'}}
 async function ban(id){const d=prompt('Siku ngapi?','7');if(d)act(`/admin/users/${id}/ban`,'POST',{days:+d})}
 async function send(){let t=$('#tg').value;if(t=='user')t='user:'+$('#uid').value;try{const r=await call('/admin/messages','POST',{title:$('#mt').value,body:$('#mb').value,target:t});alert('Imetumwa kwa watu '+r.sent_to);show(5)}catch(e){alert(e.message)}}
 if(sessionStorage.tk)start();
